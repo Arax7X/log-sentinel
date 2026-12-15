@@ -20,6 +20,12 @@ python3 log_sentinel.py /var/log/auth.log
 python3 log_sentinel.py /var/log/secure --burst 10 --json
 ```
 
+Try it with the bundled sample:
+
+```bash
+python3 log_sentinel.py examples/auth.log
+```
+
 ## Development
 
 ```bash

@@ -1,0 +1,8 @@
+sshd[100]: Failed password for root from 203.0.113.10 port 22 ssh2
+sshd[101]: Failed password for root from 203.0.113.10 port 22 ssh2
+sshd[102]: Failed password for root from 203.0.113.10 port 22 ssh2
+sshd[103]: Failed password for root from 203.0.113.10 port 22 ssh2
+sshd[104]: Failed password for root from 203.0.113.10 port 22 ssh2
+sshd[105]: Failed password for root from 203.0.113.10 port 22 ssh2
+sshd[106]: Accepted publickey for alice from 192.0.2.10 port 22 ssh2
+sudo[200]: alice : TTY=pts/0 ; PWD=/home/alice ; COMMAND=/usr/bin/id
