@@ -1,6 +1,7 @@
 # LogSentinel
 
 ![Python CI](https://github.com/Arax7X/log-sentinel/actions/workflows/check.yml/badge.svg)
+![Release](https://img.shields.io/github/v/release/Arax7X/log-sentinel)
 
 LogSentinel is an offline Linux authentication-log analyzer for detecting repeated SSH failures, root-login attempts, sudo activity, and source-IP bursts.
 
