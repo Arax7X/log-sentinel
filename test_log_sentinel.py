@@ -155,6 +155,12 @@ class Shadow(unittest.TestCase):
             found = log_sentinel.summarize(path)["findings"]
         self.assertEqual([f["count"] for f in found if f["type"] == "admin-rights-granted"], [1])
 
+class FailOn(unittest.TestCase):
+    def test_option_is_checked(self):
+        import contextlib, io
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            log_sentinel.main(["--fail-on", "sometimes", "x"])
+
 
 if __name__ == "__main__":
     unittest.main()

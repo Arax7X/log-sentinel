@@ -146,12 +146,14 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
     }
 
 
-def main() -> int:
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Offline Linux authentication log baseline analyzer.")
     parser.add_argument("log")
     parser.add_argument("--burst", type=int, default=5)
     parser.add_argument("--json", action="store_true", dest="as_json")
-    args = parser.parse_args()
+    parser.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="high",
+                        help="lowest severity that gives exit status 1")
+    args = parser.parse_args(argv)
     if args.burst < 1:
         parser.error("--burst must be at least 1")
 
@@ -173,7 +175,9 @@ def main() -> int:
         for finding in report["findings"]:
             where = f" from {finding['source']}" if "source" in finding else ""
             print(f"[{finding['severity']}] {finding['type']}{where} — {finding['recommendation']}")
-    return 1 if any(item["severity"] == "high" for item in report["findings"]) else 0
+    levels = {"high": {"high"}, "medium": {"high", "medium"},
+              "low": {"high", "medium", "low"}, "never": set()}[args.fail_on]
+    return 1 if any(item["severity"] in levels for item in report["findings"]) else 0
 
 
 if __name__ == "__main__":
