@@ -145,6 +145,16 @@ class Admin(unittest.TestCase):
             kinds = [f["type"] for f in log_sentinel.summarize(path)["findings"]]
         self.assertIn("admin-rights-granted", kinds)
 
+class Shadow(unittest.TestCase):
+    def test_case(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log"
+            path.write_text("h usermod[5]: add 'bob' to group 'sudo'\nh usermod[5]: add 'bob' to shadow group 'sudo'\n")
+            found = log_sentinel.summarize(path)["findings"]
+        self.assertEqual([f["count"] for f in found if f["type"] == "admin-rights-granted"], [1])
+
 
 if __name__ == "__main__":
     unittest.main()

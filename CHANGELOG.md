@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- One `usermod` grant is counted once.
 - Reports accounts added to `sudo` or `wheel`.
 - Reports wrong sudo passwords.
 - Reports newly created accounts.
