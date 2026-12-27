@@ -54,7 +54,7 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
         # The user name is chosen by whoever connects and can contain "from 1.2.3.4",
         # so only the last address on the line is the real one. Count attempts only.
         matches = list(SOURCE_IP.finditer(line))
-        for match in matches[-1:] if counted or not invalid and not SSH_FAILED.search(line) else []:
+        for match in matches[-1:] if counted else []:
             ip = parse_ip(match.group(1))
             if ip:
                 source_counts[ip] += 1

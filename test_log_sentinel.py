@@ -1,3 +1,5 @@
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,6 +66,16 @@ class Regressions(unittest.TestCase):
             "rootbox sshd[9]: Failed password for chroot from 203.0.113.5 port 2 ssh2")
         self.assertEqual(report["top_sources"], {"203.0.113.5": 2})
         self.assertEqual(report["root_attempts"], 0)
+
+    def summary(self, *lines, **options):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "auth.log"
+            path.write_text("\n".join(lines), encoding="utf-8")
+            return log_sentinel.summarize(path, **options)
+
+    def test_successful_logins_are_not_a_burst(self):
+        lines = [f"sshd[{n}]: Accepted publickey for ci from 10.0.0.5 port 22" for n in range(20)]
+        self.assertEqual(self.summary(*lines)["findings"], [])
 
 
 if __name__ == "__main__":
