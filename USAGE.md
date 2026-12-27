@@ -30,3 +30,7 @@ python3 log_sentinel.py examples/auth.log
 python3 -m unittest test_log_sentinel.py
 python3 -m py_compile log_sentinel.py
 ```
+
+## Newer findings
+
+Also reports new accounts, failed sudo passwords and accounts added to `sudo` or `wheel`.
