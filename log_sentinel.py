@@ -153,6 +153,14 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
     }
 
 
+def trusted(source, networks) -> bool:
+    try:
+        address = ipaddress.ip_address(str(source))
+    except ValueError:
+        return False
+    return any(address in network for network in networks)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Offline Linux authentication log baseline analyzer.")
     parser.add_argument("log")
@@ -160,12 +168,15 @@ def main(argv=None) -> int:
     parser.add_argument("--json", action="store_true", dest="as_json")
     parser.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="high",
                         help="lowest severity that gives exit status 1")
+    parser.add_argument("--allow", action="append", default=[], metavar="CIDR", type=ipaddress.ip_network,
+                        help="trusted network whose findings are left out (repeatable)")
     args = parser.parse_args(argv)
     if args.burst < 1:
         parser.error("--burst must be at least 1")
 
     try:
         report = summarize(Path(args.log), args.burst)
+        report["findings"] = [f for f in report["findings"] if not trusted(f.get("source"), args.allow)]
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2

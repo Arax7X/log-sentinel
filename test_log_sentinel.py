@@ -169,6 +169,14 @@ class Gzip(unittest.TestCase):
             path.write_bytes(gzip.compress(b"sshd[1]: Failed password for a from 1.2.3.4\n"))
             self.assertEqual(log_sentinel.summarize(path)["ssh_failed"], 1)
 
+class Allow(unittest.TestCase):
+    def test_trusted_network(self):
+        import ipaddress
+        networks = [ipaddress.ip_network("10.0.0.0/8")]
+        self.assertTrue(log_sentinel.trusted("10.2.3.4", networks))
+        self.assertFalse(log_sentinel.trusted("11.0.0.1", networks))
+        self.assertFalse(log_sentinel.trusted("build-server", networks))
+
 
 if __name__ == "__main__":
     unittest.main()
