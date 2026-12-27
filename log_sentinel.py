@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 import argparse
+import gzip
+import zlib
 import ipaddress
 import json
 import re
@@ -29,8 +31,13 @@ def parse_ip(value: str) -> Optional[str]:
 
 def summarize(path: Path, burst_threshold: int = 5) -> dict:
     data = path.read_bytes()
-    if data.startswith(b"\x1f\x8b") or b"\0" in data[:4096]:
-        raise ValueError(f"{path}: compressed or binary file; unpack it first")
+    if data.startswith(b"\x1f\x8b"):
+        try:
+            data = gzip.decompress(data)
+        except (EOFError, zlib.error) as error:
+            raise ValueError(f"{path}: damaged gzip file: {error}") from None
+    if b"\0" in data[:4096]:
+        raise ValueError(f"{path}: binary file")
     lines = data.decode("utf-8", errors="replace").splitlines()
     ssh_failed = 0
     ssh_accepted = 0

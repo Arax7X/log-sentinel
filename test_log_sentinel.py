@@ -161,6 +161,14 @@ class FailOn(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             log_sentinel.main(["--fail-on", "sometimes", "x"])
 
+class Gzip(unittest.TestCase):
+    def test_rotated_log(self):
+        import gzip
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log.2.gz"
+            path.write_bytes(gzip.compress(b"sshd[1]: Failed password for a from 1.2.3.4\n"))
+            self.assertEqual(log_sentinel.summarize(path)["ssh_failed"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
