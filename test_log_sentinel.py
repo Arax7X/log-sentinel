@@ -102,6 +102,19 @@ class Regressions(unittest.TestCase):
         finally:
             sys.argv = old
 
+    def test_text_report_names_the_address(self):
+        import sys
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "a.log"
+            path.write_text("sshd[1]: Failed password for a from 10.1.1.1 port 1\n", encoding="utf-8")
+            old, sys.argv = sys.argv, ["log_sentinel", str(path), "--burst", "1"]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    log_sentinel.main()
+            finally:
+                sys.argv = old
+        self.assertIn("source-ip-burst from 10.1.1.1", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -144,7 +144,8 @@ def main() -> int:
         print(f"Sudo commands: {report['sudo_commands']}")
         print(f"Score: {report['score']}/100")
         for finding in report["findings"]:
-            print(f"[{finding['severity']}] {finding['type']} — {finding['recommendation']}")
+            where = f" from {finding['source']}" if "source" in finding else ""
+            print(f"[{finding['severity']}] {finding['type']}{where} — {finding['recommendation']}")
     return 1 if any(item["severity"] == "high" for item in report["findings"]) else 0
 
 
