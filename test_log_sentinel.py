@@ -115,6 +115,16 @@ class Regressions(unittest.TestCase):
                 sys.argv = old
         self.assertIn("source-ip-burst from 10.1.1.1", out.getvalue())
 
+class NewUser(unittest.TestCase):
+    def test_rule(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log"
+            path.write_text("Dec 27 10:00:00 h useradd[5]: new user: name=x, UID=1002\n")
+            kinds = [f["type"] for f in log_sentinel.summarize(path)["findings"]]
+        self.assertIn("account-created", kinds)
+
 
 if __name__ == "__main__":
     unittest.main()

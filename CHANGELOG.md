@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reports newly created accounts.
 - The text report says which address each finding is about
 - `--burst 0` is refused
 - A compressed log is refused instead of being reported as clean

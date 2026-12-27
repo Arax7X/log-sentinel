@@ -102,6 +102,15 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             "recommendation": "Review exposure and enable authentication throttling.",
         })
 
+    account_created = sum(1 for line in lines if re.search(r"useradd(?:\[\d+\])?: new user:", line))
+    if account_created:
+        suspicious.append({
+            "type": "account-created",
+            "severity": "medium",
+            "count": account_created,
+            "recommendation": "Confirm that each new account was expected.",
+        })
+
     score = 100
     score -= sum({"high": 15, "medium": 8, "low": 3}[item["severity"]] for item in suspicious)
     score = max(score, 0)
