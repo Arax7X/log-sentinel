@@ -43,6 +43,28 @@ class LogSentinelTests(unittest.TestCase):
             report = log_sentinel.summarize(path)
             self.assertEqual(report["sudo_commands"], 1)
 
+class Regressions(unittest.TestCase):
+    def report(self, *lines):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log"
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            return log_sentinel.summarize(path)
+
+    def test_newer_openssh_and_one_attempt_counts_once(self):
+        report = self.report(
+            "h sshd-session[7]: Invalid user bob from 203.0.113.5 port 1",
+            "h sshd-session[7]: Failed password for invalid user bob from 203.0.113.5 port 1 ssh2")
+        self.assertEqual(report["ssh_failed"], 1)
+        self.assertEqual(report["top_sources"], {"203.0.113.5": 1})
+
+    def test_user_name_cannot_fake_the_address_or_root(self):
+        report = self.report(
+            "h sshd[8]: Failed password for invalid user x from 198.51.100.1 "
+            "from 203.0.113.5 port 1 ssh2",
+            "rootbox sshd[9]: Failed password for chroot from 203.0.113.5 port 2 ssh2")
+        self.assertEqual(report["top_sources"], {"203.0.113.5": 2})
+        self.assertEqual(report["root_attempts"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

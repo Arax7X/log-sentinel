@@ -9,11 +9,14 @@ from pathlib import Path
 from typing import Optional
 
 
-SSH_FAILED = re.compile(r"sshd(?:\[\d+\])?: (?:Failed \S+|Invalid user)", re.I)
-SSH_ACCEPTED = re.compile(r"sshd(?:\[\d+\])?: Accepted ", re.I)
+# OpenSSH 9.8 and newer logs as sshd-session.
+SSHD = r"sshd(?:-session)?(?:\[(?P<pid>\d+)\])?: "
+SSH_FAILED = re.compile(SSHD + r"Failed \S+", re.I)
+SSH_INVALID = re.compile(SSHD + r"Invalid user", re.I)
+SSH_ACCEPTED = re.compile(SSHD + r"Accepted ", re.I)
 SUDO_COMMAND = re.compile(r"sudo(?:\[\d+\])?:.*COMMAND=", re.I)
 SOURCE_IP = re.compile(r"\b(?:from\s+|rhost=)([0-9a-fA-F:.]+)\b")
-ROOT_LOGIN = re.compile(r"(?:Failed|Invalid).*(?:root|user root)", re.I)
+ROOT_LOGIN = re.compile(r"(?:Failed \S+ for|Invalid user) (?:invalid user )?root from ", re.I)
 
 
 def parse_ip(value: str) -> Optional[str]:
@@ -33,8 +36,13 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
     source_counts = Counter()
     suspicious = []
 
+    # One bad login writes "Invalid user" and then "Failed password"; count it once.
+    failed_pids = {m.group("pid") for m in map(SSH_FAILED.search, lines) if m} - {None}
+
     for line_number, line in enumerate(lines, 1):
-        if SSH_FAILED.search(line):
+        invalid = SSH_INVALID.search(line)
+        counted = SSH_FAILED.search(line) or (invalid and invalid.group("pid") not in failed_pids)
+        if counted:
             ssh_failed += 1
             if ROOT_LOGIN.search(line):
                 root_attempts += 1
@@ -43,7 +51,10 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
         if SUDO_COMMAND.search(line):
             sudo_commands += 1
 
-        for match in SOURCE_IP.finditer(line):
+        # The user name is chosen by whoever connects and can contain "from 1.2.3.4",
+        # so only the last address on the line is the real one. Count attempts only.
+        matches = list(SOURCE_IP.finditer(line))
+        for match in matches[-1:] if counted or not invalid and not SSH_FAILED.search(line) else []:
             ip = parse_ip(match.group(1))
             if ip:
                 source_counts[ip] += 1
@@ -102,7 +113,7 @@ def main() -> int:
         report = summarize(Path(args.log), args.burst)
     except (OSError, UnicodeDecodeError) as error:
         print(f"Error: {error}", file=sys.stderr)
-        return 1
+        return 2
 
     if args.as_json:
         print(json.dumps(report, indent=2))
