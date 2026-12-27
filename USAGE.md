@@ -34,3 +34,13 @@ python3 -m py_compile log_sentinel.py
 ## Newer findings
 
 Also reports new accounts, failed sudo passwords and accounts added to `sudo` or `wheel`.
+
+## In pipelines
+
+```sh
+log-sentinel /var/log/auth.log.2.gz --fail-on medium
+```
+
+`--fail-on` sets the lowest severity that gives exit status 1: high (default), medium, low or never.
+
+Rotated `.gz` logs can be read directly.
