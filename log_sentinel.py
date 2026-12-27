@@ -28,7 +28,10 @@ def parse_ip(value: str) -> Optional[str]:
 
 
 def summarize(path: Path, burst_threshold: int = 5) -> dict:
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    data = path.read_bytes()
+    if data.startswith(b"\x1f\x8b") or b"\0" in data[:4096]:
+        raise ValueError(f"{path}: compressed or binary file; unpack it first")
+    lines = data.decode("utf-8", errors="replace").splitlines()
     ssh_failed = 0
     ssh_accepted = 0
     sudo_commands = 0
@@ -125,7 +128,7 @@ def main() -> int:
 
     try:
         report = summarize(Path(args.log), args.burst)
-    except (OSError, UnicodeDecodeError) as error:
+    except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
 

@@ -85,6 +85,13 @@ class Regressions(unittest.TestCase):
         kinds = [f["type"] for f in self.summary(ok, *failed)["findings"]]
         self.assertNotIn("success-after-failures", kinds)
 
+    def test_compressed_log_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "auth.log.2.gz"
+            path.write_bytes(b"\x1f\x8b\x08\x00data")
+            with self.assertRaises(ValueError):
+                log_sentinel.summarize(path)
+
 
 if __name__ == "__main__":
     unittest.main()
