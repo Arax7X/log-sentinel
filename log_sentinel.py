@@ -125,6 +125,8 @@ def main() -> int:
     parser.add_argument("--burst", type=int, default=5)
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args()
+    if args.burst < 1:
+        parser.error("--burst must be at least 1")
 
     try:
         report = summarize(Path(args.log), args.burst)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--burst 0` is refused
 - A compressed log is refused instead of being reported as clean
 - A login that succeeds after repeated failures from the same address is flagged
 - Successful logins no longer count towards a burst from one address

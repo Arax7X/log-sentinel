@@ -92,6 +92,16 @@ class Regressions(unittest.TestCase):
             with self.assertRaises(ValueError):
                 log_sentinel.summarize(path)
 
+    def test_burst_must_be_positive(self):
+        import sys
+        old = sys.argv
+        sys.argv = ["log_sentinel", "x.log", "--burst", "0"]
+        try:
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                log_sentinel.main()
+        finally:
+            sys.argv = old
+
 
 if __name__ == "__main__":
     unittest.main()
