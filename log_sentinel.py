@@ -111,6 +111,15 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             "recommendation": "Confirm that each new account was expected.",
         })
 
+    sudo_password_failures = sum(1 for line in lines if re.search(r"sudo(?:\[\d+\])?:.*incorrect password attempt", line))
+    if sudo_password_failures:
+        suspicious.append({
+            "type": "sudo-password-failures",
+            "severity": "medium",
+            "count": sudo_password_failures,
+            "recommendation": "Check who was trying to use sudo.",
+        })
+
     score = 100
     score -= sum({"high": 15, "medium": 8, "low": 3}[item["severity"]] for item in suspicious)
     score = max(score, 0)

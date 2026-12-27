@@ -125,6 +125,16 @@ class NewUser(unittest.TestCase):
             kinds = [f["type"] for f in log_sentinel.summarize(path)["findings"]]
         self.assertIn("account-created", kinds)
 
+class SudoFail(unittest.TestCase):
+    def test_rule(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log"
+            path.write_text("Dec 27 10:00:00 h sudo: bob : 3 incorrect password attempts ; COMMAND=/bin/sh\n")
+            kinds = [f["type"] for f in log_sentinel.summarize(path)["findings"]]
+        self.assertIn("sudo-password-failures", kinds)
+
 
 if __name__ == "__main__":
     unittest.main()
