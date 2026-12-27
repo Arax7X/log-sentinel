@@ -34,6 +34,7 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
     sudo_commands = 0
     root_attempts = 0
     source_counts = Counter()
+    broke_in = {}
     suspicious = []
 
     # One bad login writes "Invalid user" and then "Failed password"; count it once.
@@ -48,6 +49,10 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
                 root_attempts += 1
         if SSH_ACCEPTED.search(line):
             ssh_accepted += 1
+            found = list(SOURCE_IP.finditer(line))
+            ip = parse_ip(found[-1].group(1)) if found else None
+            if ip and source_counts[ip] >= burst_threshold:
+                broke_in[ip] = source_counts[ip]
         if SUDO_COMMAND.search(line):
             sudo_commands += 1
 
@@ -68,6 +73,15 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
                 "count": count,
                 "recommendation": "Review repeated authentication activity and apply rate limiting or access controls.",
             })
+
+    for ip, failures in broke_in.items():
+        suspicious.append({
+            "type": "success-after-failures",
+            "severity": "high",
+            "source": ip,
+            "count": failures,
+            "recommendation": "Check this login now: it may be a guessed password.",
+        })
 
     if root_attempts:
         suspicious.append({

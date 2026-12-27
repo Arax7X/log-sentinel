@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A login that succeeds after repeated failures from the same address is flagged
 - Successful logins no longer count towards a burst from one address
 
 ## 0.1.0

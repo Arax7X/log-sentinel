@@ -77,6 +77,14 @@ class Regressions(unittest.TestCase):
         lines = [f"sshd[{n}]: Accepted publickey for ci from 10.0.0.5 port 22" for n in range(20)]
         self.assertEqual(self.summary(*lines)["findings"], [])
 
+    def test_success_after_failures(self):
+        failed = [f"sshd[{n}]: Failed password for a from 10.0.0.9 port 22" for n in range(5)]
+        ok = "sshd[9]: Accepted password for a from 10.0.0.9 port 22"
+        kinds = [f["type"] for f in self.summary(*failed, ok)["findings"]]
+        self.assertIn("success-after-failures", kinds)
+        kinds = [f["type"] for f in self.summary(ok, *failed)["findings"]]
+        self.assertNotIn("success-after-failures", kinds)
+
 
 if __name__ == "__main__":
     unittest.main()
