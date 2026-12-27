@@ -120,6 +120,15 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             "recommendation": "Check who was trying to use sudo.",
         })
 
+    admin_rights_granted = sum(1 for line in lines if re.search(r"(?:usermod|gpasswd)(?:\[\d+\])?: .*(?:add|added).*(?:group '(?:sudo|wheel)'|group (?:sudo|wheel)\b)", line))
+    if admin_rights_granted:
+        suspicious.append({
+            "type": "admin-rights-granted",
+            "severity": "high",
+            "count": admin_rights_granted,
+            "recommendation": "Confirm that this person should be an administrator.",
+        })
+
     score = 100
     score -= sum({"high": 15, "medium": 8, "low": 3}[item["severity"]] for item in suspicious)
     score = max(score, 0)

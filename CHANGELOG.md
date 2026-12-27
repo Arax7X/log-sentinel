@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reports accounts added to `sudo` or `wheel`.
 - Reports wrong sudo passwords.
 - Reports newly created accounts.
 - The text report says which address each finding is about

@@ -135,6 +135,16 @@ class SudoFail(unittest.TestCase):
             kinds = [f["type"] for f in log_sentinel.summarize(path)["findings"]]
         self.assertIn("sudo-password-failures", kinds)
 
+class Admin(unittest.TestCase):
+    def test_rule(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log"
+            path.write_text("Dec 27 10:00:00 h usermod[5]: add 'bob' to group 'sudo'\n")
+            kinds = [f["type"] for f in log_sentinel.summarize(path)["findings"]]
+        self.assertIn("admin-rights-granted", kinds)
+
 
 if __name__ == "__main__":
     unittest.main()
