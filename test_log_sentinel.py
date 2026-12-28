@@ -250,5 +250,11 @@ class WhichAccount(unittest.TestCase):
         self.assertEqual(found[0]["user"], "bo")
 
 
+class MappedAddress(unittest.TestCase):
+    def test_allow_covers_ipv4_written_as_ipv6(self):
+        import ipaddress
+        self.assertTrue(log_sentinel.trusted("::ffff:10.1.2.3", [ipaddress.ip_network("10.0.0.0/8")]))
+
+
 if __name__ == "__main__":
     unittest.main()

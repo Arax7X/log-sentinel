@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--allow` with an IPv4 network also covers the same address written as `::ffff:10.0.0.1`.
 - A login after repeated failures now names the account that got in.
 - Keys offered before a successful key login are no longer counted as failed logins.
 - rsyslog "message repeated N times" lines are counted N times instead of not at all.
