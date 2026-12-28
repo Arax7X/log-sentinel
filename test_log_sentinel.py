@@ -231,5 +231,16 @@ class Repeated(unittest.TestCase):
         self.assertEqual(report["ssh_failed"], 1)
 
 
+class OfferedKeys(unittest.TestCase):
+    rejected = "sshd[7]: Failed publickey for al from 10.0.0.5 port 1 ssh2\n"
+
+    def test_agent_trying_keys_is_not_an_attack(self):
+        report = run(self.rejected * 5 + "sshd[7]: Accepted publickey for al from 10.0.0.5 port 1 ssh2\n")
+        self.assertEqual((report["ssh_failed"], report["findings"]), (0, []))
+
+    def test_keys_that_never_worked_still_count(self):
+        self.assertEqual(run(self.rejected * 5)["ssh_failed"], 5)
+
+
 if __name__ == "__main__":
     unittest.main()

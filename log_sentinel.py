@@ -20,6 +20,8 @@ FIRST = r"^(?:(?!sshd(?:-session)?(?:\[\d+\])?: ).)*?" + SSHD
 SSH_FAILED = re.compile(FIRST + r"Failed \S+", re.I)
 SSH_INVALID = re.compile(FIRST + r"Invalid user", re.I)
 SSH_ACCEPTED = re.compile(FIRST + r"Accepted ", re.I)
+SSH_KEY_REJECTED = re.compile(FIRST + r"Failed publickey ", re.I)
+SSH_KEY_LOGIN = re.compile(FIRST + r"Accepted publickey ", re.I)
 SUDO_COMMAND = re.compile(r"sudo(?:\[\d+\])?:.*COMMAND=", re.I)
 SOURCE_IP = re.compile(r"\b(?:from\s+|rhost=)([0-9a-fA-F:.]+)\b")
 ROOT_LOGIN = re.compile(r"(?:Failed \S+ for|Invalid user) (?:invalid user )?root from ", re.I)
@@ -74,7 +76,14 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
     # One bad login writes "Invalid user" and then "Failed password"; count it once.
     failed_pids = {m.group("pid") for m in map(SSH_FAILED.search, (line for _, line in unfold(lines))) if m} - {None}
 
+    # With verbose logging an SSH agent writes "Failed publickey" for each key it offers
+    # before the right one. A connection that then logs in with a key was not guessing.
+    key_logins = {m.group("pid") for m in map(SSH_KEY_LOGIN.search, lines) if m} - {None}
+
     for line_number, line in unfold(lines):
+        offered = SSH_KEY_REJECTED.search(line)
+        if offered and offered.group("pid") in key_logins:
+            continue
         invalid = SSH_INVALID.search(line)
         counted = SSH_FAILED.search(line) or (invalid and invalid.group("pid") not in failed_pids)
         if counted:

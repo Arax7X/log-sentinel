@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keys offered before a successful key login are no longer counted as failed logins.
 - rsyslog "message repeated N times" lines are counted N times instead of not at all.
 - A user name holding a Unicode line separator can no longer add a made-up log line to the report,
   and a user name that copies a log message is no longer counted as one.
