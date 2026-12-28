@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A user name holding a Unicode line separator can no longer add a made-up log line to the report,
+  and a user name that copies a log message is no longer counted as one.
 - `--allow` no longer counts hidden findings in the score.
 - `--allow CIDR` leaves out findings from trusted networks.
 - One `usermod` grant is counted once.

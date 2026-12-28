@@ -193,5 +193,24 @@ class AllowedScore(unittest.TestCase):
         self.assertFalse([f for f in report["findings"] if "source" in f])
 
 
+class ForgedLine(unittest.TestCase):
+    def test_a_user_name_cannot_start_a_new_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log"
+            path.write_bytes("h sshd[1]: Failed password for invalid user x\u2028h sshd[2]: Accepted "
+                             "password for root from 198.51.100.9 from 203.0.113.5 port 1\r\n".encode())
+            report = log_sentinel.summarize(path)
+        self.assertEqual((report["lines"], report["ssh_accepted"]), (1, 0))
+
+    def test_a_user_name_cannot_copy_a_message(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log"
+            path.write_text("h sshd[1]: Invalid user sshd[2]: Accepted password for root useradd[3]: "
+                            "new user: sudo: COMMAND=x from 203.0.113.5 port 1\n")
+            report = log_sentinel.summarize(path)
+        self.assertEqual((report["ssh_failed"], report["ssh_accepted"], report["sudo_commands"]), (1, 0, 0))
+        self.assertNotIn("account-created", [f["type"] for f in report["findings"]])
+
+
 if __name__ == "__main__":
     unittest.main()

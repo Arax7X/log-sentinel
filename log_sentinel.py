@@ -13,9 +13,13 @@ from typing import Optional
 
 # OpenSSH 9.8 and newer logs as sshd-session.
 SSHD = r"sshd(?:-session)?(?:\[(?P<pid>\d+)\])?: "
-SSH_FAILED = re.compile(SSHD + r"Failed \S+", re.I)
-SSH_INVALID = re.compile(SSHD + r"Invalid user", re.I)
-SSH_ACCEPTED = re.compile(SSHD + r"Accepted ", re.I)
+SSH_TAG = re.compile(SSHD, re.I)
+# Only the first sshd tag on a line is the real one. A user name may copy a whole
+# message, such as "sshd[1]: Accepted password for root".
+FIRST = r"^(?:(?!sshd(?:-session)?(?:\[\d+\])?: ).)*?" + SSHD
+SSH_FAILED = re.compile(FIRST + r"Failed \S+", re.I)
+SSH_INVALID = re.compile(FIRST + r"Invalid user", re.I)
+SSH_ACCEPTED = re.compile(FIRST + r"Accepted ", re.I)
 SUDO_COMMAND = re.compile(r"sudo(?:\[\d+\])?:.*COMMAND=", re.I)
 SOURCE_IP = re.compile(r"\b(?:from\s+|rhost=)([0-9a-fA-F:.]+)\b")
 ROOT_LOGIN = re.compile(r"(?:Failed \S+ for|Invalid user) (?:invalid user )?root from ", re.I)
@@ -38,7 +42,11 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             raise ValueError(f"{path}: damaged gzip file: {error}") from None
     if b"\0" in data[:4096]:
         raise ValueError(f"{path}: binary file")
-    lines = data.decode("utf-8", errors="replace").splitlines()
+    # Only a newline ends a log line. splitlines() would also break on characters such
+    # as U+2028, so a chosen user name could add a made-up line.
+    lines = data.decode("utf-8", errors="replace").split("\n")
+    if lines[-1] == "":
+        lines.pop()
     ssh_failed = 0
     ssh_accepted = 0
     sudo_commands = 0
@@ -63,7 +71,7 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             ip = parse_ip(found[-1].group(1)) if found else None
             if ip and source_counts[ip] >= burst_threshold:
                 broke_in[ip] = source_counts[ip]
-        if SUDO_COMMAND.search(line):
+        if SUDO_COMMAND.search(line) and not SSH_TAG.search(line):
             sudo_commands += 1
 
         # The user name is chosen by whoever connects and can contain "from 1.2.3.4",
@@ -109,7 +117,10 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             "recommendation": "Review exposure and enable authentication throttling.",
         })
 
-    account_created = sum(1 for line in lines if re.search(r"useradd(?:\[\d+\])?: new user:", line))
+    # sshd lines quote user names, which must not count as messages of other programs.
+    other = [line for line in lines if not SSH_TAG.search(line)]
+
+    account_created = sum(1 for line in other if re.search(r"useradd(?:\[\d+\])?: new user:", line))
     if account_created:
         suspicious.append({
             "type": "account-created",
@@ -118,7 +129,7 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             "recommendation": "Confirm that each new account was expected.",
         })
 
-    sudo_password_failures = sum(1 for line in lines if re.search(r"sudo(?:\[\d+\])?:.*incorrect password attempt", line))
+    sudo_password_failures = sum(1 for line in other if re.search(r"sudo(?:\[\d+\])?:.*incorrect password attempt", line))
     if sudo_password_failures:
         suspicious.append({
             "type": "sudo-password-failures",
@@ -127,7 +138,7 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             "recommendation": "Check who was trying to use sudo.",
         })
 
-    admin_rights_granted = sum(1 for line in lines if re.search(r"(?:usermod|gpasswd)(?:\[\d+\])?: .*(?:add|added)(?!.*shadow group).*(?:group '(?:sudo|wheel)'|group (?:sudo|wheel)\b)", line))
+    admin_rights_granted = sum(1 for line in other if re.search(r"(?:usermod|gpasswd)(?:\[\d+\])?: .*(?:add|added)(?!.*shadow group).*(?:group '(?:sudo|wheel)'|group (?:sudo|wheel)\b)", line))
     if admin_rights_granted:
         suspicious.append({
             "type": "admin-rights-granted",
