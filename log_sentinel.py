@@ -177,6 +177,8 @@ def main(argv=None) -> int:
     try:
         report = summarize(Path(args.log), args.burst)
         report["findings"] = [f for f in report["findings"] if not trusted(f.get("source"), args.allow)]
+        report["score"] = max(0, 100 - sum({"high": 15, "medium": 8, "low": 3}[f["severity"]]
+                                           for f in report["findings"]))
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2

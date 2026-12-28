@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--allow` no longer counts hidden findings in the score.
 - `--allow CIDR` leaves out findings from trusted networks.
 - One `usermod` grant is counted once.
 - Reports accounts added to `sudo` or `wheel`.

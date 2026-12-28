@@ -177,6 +177,21 @@ class Allow(unittest.TestCase):
         self.assertFalse(log_sentinel.trusted("11.0.0.1", networks))
         self.assertFalse(log_sentinel.trusted("build-server", networks))
 
+class AllowedScore(unittest.TestCase):
+    def test_allowed_source_does_not_lower_the_score(self):
+        import contextlib, io, json, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log"
+            path.write_text("h sshd[%d]: Accepted password for a from 10.0.0.5\n" % 1 +
+                            "".join(f"h sshd[{n}]: Failed password for a from 10.0.0.5\n" for n in range(2, 8)))
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                log_sentinel.main([str(path), "--allow", "10.0.0.0/8", "--json"])
+        report = json.loads(out.getvalue())
+        expected = 100 - sum({"high": 15, "medium": 8, "low": 3}[f["severity"]] for f in report["findings"])
+        self.assertEqual(report["score"], expected)
+        self.assertFalse([f for f in report["findings"] if "source" in f])
+
 
 if __name__ == "__main__":
     unittest.main()
