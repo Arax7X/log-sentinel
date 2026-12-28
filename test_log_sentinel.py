@@ -242,5 +242,13 @@ class OfferedKeys(unittest.TestCase):
         self.assertEqual(run(self.rejected * 5)["ssh_failed"], 5)
 
 
+class WhichAccount(unittest.TestCase):
+    def test_account_that_got_in_is_named(self):
+        report = run("sshd[1]: Failed password for bo from 203.0.113.9 port 2 ssh2\n" * 5
+                     + "sshd[2]: Accepted password for bo from 203.0.113.9 port 2 ssh2\n")
+        found = [f for f in report["findings"] if f["type"] == "success-after-failures"]
+        self.assertEqual(found[0]["user"], "bo")
+
+
 if __name__ == "__main__":
     unittest.main()

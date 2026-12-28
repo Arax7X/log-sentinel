@@ -95,7 +95,8 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             found = list(SOURCE_IP.finditer(line))
             ip = parse_ip(found[-1].group(1)) if found else None
             if ip and source_counts[ip] >= burst_threshold:
-                broke_in[ip] = source_counts[ip]
+                user = re.search(r"Accepted \S+ for (\S+) from ", line)
+                broke_in[ip] = (source_counts[ip], user.group(1) if user else None)
         if SUDO_COMMAND.search(line) and not SSH_TAG.search(line):
             sudo_commands += 1
 
@@ -117,12 +118,13 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
                 "recommendation": "Review repeated authentication activity and apply rate limiting or access controls.",
             })
 
-    for ip, failures in broke_in.items():
+    for ip, (failures, user) in broke_in.items():
         suspicious.append({
             "type": "success-after-failures",
             "severity": "high",
             "source": ip,
             "count": failures,
+            "user": user,
             "recommendation": "Check this login now: it may be a guessed password.",
         })
 
@@ -230,6 +232,9 @@ def main(argv=None) -> int:
         print(f"Score: {report['score']}/100")
         for finding in report["findings"]:
             where = f" from {finding['source']}" if "source" in finding else ""
+            if finding.get("user"):
+                account = "".join(c for c in finding["user"] if c.isprintable())
+                where += f" as {account}"
             print(f"[{finding['severity']}] {finding['type']}{where} — {finding['recommendation']}")
     levels = {"high": {"high"}, "medium": {"high", "medium"},
               "low": {"high", "medium", "low"}, "never": set()}[args.fail_on]
