@@ -33,6 +33,22 @@ def parse_ip(value: str) -> Optional[str]:
         return None
 
 
+# rsyslog folds identical lines into "message repeated N times: [ ...]".
+REPEATED = re.compile("(?P<prefix>" + FIRST + r")message repeated (?P<count>\d{1,9}) times: \[ ?(?P<message>.*?)\]?\s*$", re.I)
+
+
+def unfold(lines):
+    """Each log line with its number, repeated messages written out again."""
+    for number, line in enumerate(lines, 1):
+        match = REPEATED.match(line)
+        if match:
+            # Capped so a forged count cannot use up the memory.
+            for _ in range(min(int(match.group("count")), 10000)):
+                yield number, match.group("prefix") + match.group("message")
+        else:
+            yield number, line
+
+
 def summarize(path: Path, burst_threshold: int = 5) -> dict:
     data = path.read_bytes()
     if data.startswith(b"\x1f\x8b"):
@@ -56,9 +72,9 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
     suspicious = []
 
     # One bad login writes "Invalid user" and then "Failed password"; count it once.
-    failed_pids = {m.group("pid") for m in map(SSH_FAILED.search, lines) if m} - {None}
+    failed_pids = {m.group("pid") for m in map(SSH_FAILED.search, (line for _, line in unfold(lines))) if m} - {None}
 
-    for line_number, line in enumerate(lines, 1):
+    for line_number, line in unfold(lines):
         invalid = SSH_INVALID.search(line)
         counted = SSH_FAILED.search(line) or (invalid and invalid.group("pid") not in failed_pids)
         if counted:

@@ -212,5 +212,24 @@ class ForgedLine(unittest.TestCase):
         self.assertNotIn("account-created", [f["type"] for f in report["findings"]])
 
 
+def run(text):
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "auth.log"
+        path.write_text(text)
+        return log_sentinel.summarize(path)
+
+
+class Repeated(unittest.TestCase):
+    def test_folded_lines_are_all_counted(self):
+        report = run("sshd[1]: message repeated 9 times: [ Failed password for root from 203.0.113.9 port 2 ssh2]\n")
+        self.assertEqual((report["ssh_failed"], report["root_attempts"], report["lines"]), (9, 9, 1))
+
+    def test_user_name_cannot_fake_a_repeat(self):
+        report = run("sshd[1]: Invalid user message repeated 500 times: [ x from 203.0.113.9 port 2\n")
+        self.assertEqual(report["ssh_failed"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
