@@ -22,6 +22,9 @@ SSH_INVALID = re.compile(FIRST + r"Invalid user", re.I)
 SSH_ACCEPTED = re.compile(FIRST + r"Accepted ", re.I)
 SSH_KEY_REJECTED = re.compile(FIRST + r"Failed publickey ", re.I)
 SSH_KEY_LOGIN = re.compile(FIRST + r"Accepted publickey ", re.I)
+# With password logins switched off, a refused attempt logs only this closing line.
+SSH_GAVE_UP = re.compile(FIRST + r"(?:Connection (?:closed|reset) by|Disconnected from) authenticating user "
+                         r"(?P<user>.*) (?P<ip>[0-9a-fA-F:.]+) port \d+ \[preauth\]\s*$", re.I)
 SUDO_COMMAND = re.compile(r"sudo(?:\[\d+\])?:.*COMMAND=", re.I)
 SOURCE_IP = re.compile(r"\b(?:from\s+|rhost=)([0-9a-fA-F:.]+)\b")
 ROOT_LOGIN = re.compile(r"(?:Failed \S+ for|Invalid user) (?:invalid user )?root from ", re.I)
@@ -80,15 +83,22 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
     # before the right one. A connection that then logs in with a key was not guessing.
     key_logins = {m.group("pid") for m in map(SSH_KEY_LOGIN.search, lines) if m} - {None}
 
+    # A connection already counted, or one that got in, adds nothing when it closes.
+    logged_pids = {m.group("pid") for m in map(SSH_ACCEPTED.search, lines) if m} - {None}
+    logged_pids |= failed_pids | {m.group("pid") for m in map(SSH_INVALID.search, lines) if m}
+
     for line_number, line in unfold(lines):
         offered = SSH_KEY_REJECTED.search(line)
         if offered and offered.group("pid") in key_logins:
             continue
         invalid = SSH_INVALID.search(line)
         counted = SSH_FAILED.search(line) or (invalid and invalid.group("pid") not in failed_pids)
-        if counted:
+        gave_up = SSH_GAVE_UP.search(line)
+        if gave_up and (gave_up.group("pid") in logged_pids or not parse_ip(gave_up.group("ip"))):
+            gave_up = None
+        if counted or gave_up:
             ssh_failed += 1
-            if ROOT_LOGIN.search(line):
+            if ROOT_LOGIN.search(line) or (gave_up and gave_up.group("user") == "root"):
                 root_attempts += 1
         if SSH_ACCEPTED.search(line):
             ssh_accepted += 1
@@ -103,8 +113,9 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
         # The user name is chosen by whoever connects and can contain "from 1.2.3.4",
         # so only the last address on the line is the real one. Count attempts only.
         matches = list(SOURCE_IP.finditer(line))
-        for match in matches[-1:] if counted else []:
-            ip = parse_ip(match.group(1))
+        addresses = [gave_up.group("ip")] if gave_up else [m.group(1) for m in matches[-1:]] if counted else []
+        for address in addresses:
+            ip = parse_ip(address)
             if ip:
                 source_counts[ip] += 1
 

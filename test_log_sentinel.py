@@ -255,6 +255,25 @@ class MappedAddress(unittest.TestCase):
         import ipaddress
         self.assertTrue(log_sentinel.trusted("::ffff:10.1.2.3", [ipaddress.ip_network("10.0.0.0/8")]))
 
+class KeyOnlyServers(unittest.TestCase):
+    def line(self, pid, user="root", ip="203.0.113.7"):
+        return f"sshd[{pid}]: Connection closed by authenticating user {user} {ip} port 4000 [preauth]\n"
+
+    def test_refused_keys_are_attempts(self):
+        report = run("".join(self.line(pid) for pid in range(6)))
+        self.assertEqual((report["ssh_failed"], report["root_attempts"], report["top_sources"]),
+                         (6, 6, {"203.0.113.7": 6}))
+
+    def test_one_attempt_is_not_counted_twice(self):
+        report = run("sshd[3]: Failed password for root from 203.0.113.7 port 4000 ssh2\n" + self.line(3))
+        self.assertEqual(report["ssh_failed"], 1)
+        report = run("sshd[4]: Accepted publickey for al from 10.0.0.5 port 1 ssh2\n"
+                     + self.line(4, "al", "10.0.0.5"))
+        self.assertEqual(report["ssh_failed"], 0)
+
+    def test_a_chosen_name_does_not_move_the_address(self):
+        report = run(self.line(9, "root 198.51.100.1 port 1 [preauth]"))
+        self.assertEqual((report["top_sources"], report["root_attempts"]), ({"203.0.113.7": 1}, 0))
 
 if __name__ == "__main__":
     unittest.main()

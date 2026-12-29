@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Attempts against a server that only allows keys, logged as `Connection closed by authenticating user ... [preauth]`, are now counted.
 - `--allow` with an IPv4 network also covers the same address written as `::ffff:10.0.0.1`.
 - A login after repeated failures now names the account that got in.
 - Keys offered before a successful key login are no longer counted as failed logins.
