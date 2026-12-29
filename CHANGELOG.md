@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Can be installed with pipx or pip, which adds a `log-sentinel` command.
 - `--csv` exports findings for spreadsheets.
 - `--markdown` prints a table of findings.
 - Reports an account guessed from many addresses, each too quiet to count as a burst.

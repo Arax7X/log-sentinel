@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "log-sentinel"
+version = "0.2.0.dev0"
+description = "Analyze Linux authentication logs offline"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+
+[project.scripts]
+log-sentinel = "log_sentinel:main"
+
+[tool.setuptools]
+py-modules = ["log_sentinel"]
