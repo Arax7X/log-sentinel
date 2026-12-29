@@ -26,6 +26,10 @@ SSH_KEY_LOGIN = re.compile(FIRST + r"Accepted publickey ", re.I)
 SSH_GAVE_UP = re.compile(FIRST + r"(?:Connection (?:closed|reset) by|Disconnected from) authenticating user "
                          r"(?P<user>.*) (?P<ip>[0-9a-fA-F:.]+) port \d+ \[preauth\]\s*$", re.I)
 SUDO_COMMAND = re.compile(r"sudo(?:\[\d+\])?:.*COMMAND=", re.I)
+# Refusals carry a COMMAND= too, but nothing ran.
+SUDO_REFUSED = re.compile(r"sudo(?:\[\d+\])?:\s+\S+ : "
+                          r"(?:user NOT in sudoers|user NOT authorized on host|command not allowed) ;")
+SUDO_NOT_RUN = re.compile(r"incorrect password attempt|a password is required")
 SOURCE_IP = re.compile(r"\b(?:from\s+|rhost=)([0-9a-fA-F:.]+)\b")
 ROOT_LOGIN = re.compile(r"(?:Failed \S+ for|Invalid user) (?:invalid user )?root from ", re.I)
 
@@ -107,7 +111,8 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             if ip and source_counts[ip] >= burst_threshold:
                 user = re.search(r"Accepted \S+ for (\S+) from ", line)
                 broke_in[ip] = (source_counts[ip], user.group(1) if user else None)
-        if SUDO_COMMAND.search(line) and not SSH_TAG.search(line):
+        if (SUDO_COMMAND.search(line) and not SSH_TAG.search(line)
+                and not SUDO_REFUSED.search(line) and not SUDO_NOT_RUN.search(line.split("COMMAND=")[0])):
             sudo_commands += 1
 
         # The user name is chosen by whoever connects and can contain "from 1.2.3.4",
@@ -174,6 +179,15 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             "severity": "medium",
             "count": sudo_password_failures,
             "recommendation": "Check who was trying to use sudo.",
+        })
+
+    sudo_refused = sum(1 for line in other if SUDO_REFUSED.search(line))
+    if sudo_refused:
+        suspicious.append({
+            "type": "sudo-not-allowed",
+            "severity": "medium",
+            "count": sudo_refused,
+            "recommendation": "Check why this account tried a command it may not run.",
         })
 
     admin_rights_granted = sum(1 for line in other if re.search(r"(?:usermod|gpasswd)(?:\[\d+\])?: .*(?:add|added)(?!.*shadow group).*(?:group '(?:sudo|wheel)'|group (?:sudo|wheel)\b)", line))

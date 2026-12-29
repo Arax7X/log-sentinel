@@ -274,6 +274,15 @@ class KeyOnlyServers(unittest.TestCase):
     def test_a_chosen_name_does_not_move_the_address(self):
         report = run(self.line(9, "root 198.51.100.1 port 1 [preauth]"))
         self.assertEqual((report["top_sources"], report["root_attempts"]), ({"203.0.113.7": 1}, 0))
+class RefusedSudo(unittest.TestCase):
+    def test_refused_commands_are_reported_and_not_counted_as_run(self):
+        tail = " ; TTY=pts/0 ; PWD=/home/bo ; USER=root ; COMMAND=/bin/bash\n"
+        for reason in ("user NOT in sudoers", "command not allowed"):
+            report = run("sudo:      bo : " + reason + tail)
+            self.assertEqual(report["sudo_commands"], 0, reason)
+            self.assertEqual([f["type"] for f in report["findings"]], ["sudo-not-allowed"], reason)
+        self.assertEqual(run("sudo:  bo : 3 incorrect password attempts" + tail)["sudo_commands"], 0)
+        self.assertEqual(run("sudo:  bo : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/grep incorrect password attempt x\n")["sudo_commands"], 1)
 
 if __name__ == "__main__":
     unittest.main()
