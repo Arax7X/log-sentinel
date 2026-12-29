@@ -283,6 +283,10 @@ class RefusedSudo(unittest.TestCase):
             self.assertEqual([f["type"] for f in report["findings"]], ["sudo-not-allowed"], reason)
         self.assertEqual(run("sudo:  bo : 3 incorrect password attempts" + tail)["sudo_commands"], 0)
         self.assertEqual(run("sudo:  bo : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/grep incorrect password attempt x\n")["sudo_commands"], 1)
+class FailedSu(unittest.TestCase):
+    def test_a_failed_switch_is_reported(self):
+        report = run("Dec 29 10:03:00 host su[900]: FAILED SU (to root) bo on pts/1\n")
+        self.assertEqual([f["type"] for f in report["findings"]], ["su-failures"])
 
 if __name__ == "__main__":
     unittest.main()

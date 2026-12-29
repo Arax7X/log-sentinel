@@ -190,6 +190,15 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             "recommendation": "Check why this account tried a command it may not run.",
         })
 
+    su_failures = sum(1 for line in other if re.search(r"\bsu(?:\[\d+\])?: FAILED SU \(to ", line))
+    if su_failures:
+        suspicious.append({
+            "type": "su-failures",
+            "severity": "medium",
+            "count": su_failures,
+            "recommendation": "Check who was trying to switch user with su.",
+        })
+
     admin_rights_granted = sum(1 for line in other if re.search(r"(?:usermod|gpasswd)(?:\[\d+\])?: .*(?:add|added)(?!.*shadow group).*(?:group '(?:sudo|wheel)'|group (?:sudo|wheel)\b)", line))
     if admin_rights_granted:
         suspicious.append({

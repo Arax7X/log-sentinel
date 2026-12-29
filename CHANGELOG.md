@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reports failed `su` attempts.
 - `sudo` refusals (`user NOT in sudoers`, `command not allowed`) are reported, and refused commands no longer count as commands run.
 - Attempts against a server that only allows keys, logged as `Connection closed by authenticating user ... [preauth]`, are now counted.
 - `--allow` with an IPv4 network also covers the same address written as `::ffff:10.0.0.1`.
