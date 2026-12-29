@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--markdown` prints a table of findings.
 - Reports an account guessed from many addresses, each too quiet to count as a burst.
 - Reports failed `su` attempts.
 - `sudo` refusals (`user NOT in sudoers`, `command not allowed`) are reported, and refused commands no longer count as commands run.

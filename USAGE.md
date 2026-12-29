@@ -48,3 +48,7 @@ Rotated `.gz` logs can be read directly.
 ## Trusted networks
 
 `--allow 10.0.0.0/8` leaves out findings that come from that network, such as your own scanner. Repeat it for more than one. The counts still include that traffic.
+
+## Markdown report
+
+`--markdown` prints the findings as a table for a ticket or an incident note.
