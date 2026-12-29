@@ -316,5 +316,28 @@ class MarkdownTests(unittest.TestCase):
         self.assertGreater(len(lines), 1)
 
 
+class CsvTests(unittest.TestCase):
+    def test_header_and_rows(self):
+        import contextlib, io, tempfile
+        from pathlib import Path
+        import log_sentinel
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log"
+            path.write_text('Jan  1 00:00:00 h sshd[0]: Failed password for root from 203.0.113.9 port 22 ssh2\nJan  1 00:00:01 h sshd[1]: Failed password for root from 203.0.113.9 port 22 ssh2\nJan  1 00:00:02 h sshd[2]: Failed password for root from 203.0.113.9 port 22 ssh2\nJan  1 00:00:03 h sshd[3]: Failed password for root from 203.0.113.9 port 22 ssh2\nJan  1 00:00:04 h sshd[4]: Failed password for root from 203.0.113.9 port 22 ssh2\nJan  1 00:00:05 h sshd[5]: Failed password for root from 203.0.113.9 port 22 ssh2\nJan  1 00:00:06 h sshd[6]: Failed password for root from 203.0.113.9 port 22 ssh2\nJan  1 00:00:07 h sshd[7]: Failed password for root from 203.0.113.9 port 22 ssh2\nJan  1 00:00:08 h sshd[8]: Failed password for root from 203.0.113.9 port 22 ssh2\n', encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                log_sentinel.main([str(path), "--csv"])
+        lines = out.getvalue().splitlines()
+        self.assertTrue(lines[0].startswith('severity,'), lines)
+        self.assertGreater(len(lines), 1)
+
+
+class CsvTestsFormulas(unittest.TestCase):
+    def test_formulas_are_quoted(self):
+        import log_sentinel
+        self.assertEqual(log_sentinel.safe_cell("=1+1"), "'=1+1")
+        self.assertEqual(log_sentinel.safe_cell("-12.50"), "-12.50")
+        self.assertEqual(log_sentinel.safe_cell(None), "")
+
+
 if __name__ == "__main__":
     unittest.main()

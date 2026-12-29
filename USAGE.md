@@ -52,3 +52,7 @@ Rotated `.gz` logs can be read directly.
 ## Markdown report
 
 `--markdown` prints the findings as a table for a ticket or an incident note.
+
+## Spreadsheet export
+
+`--csv > findings.csv` opens in Excel. Text that Excel would run as a formula is quoted.
