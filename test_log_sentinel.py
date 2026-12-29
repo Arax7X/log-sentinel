@@ -287,6 +287,18 @@ class FailedSu(unittest.TestCase):
     def test_a_failed_switch_is_reported(self):
         report = run("Dec 29 10:03:00 host su[900]: FAILED SU (to root) bo on pts/1\n")
         self.assertEqual([f["type"] for f in report["findings"]], ["su-failures"])
+class ManyAddresses(unittest.TestCase):
+    def lines(self, who, count):
+        return "".join(f"sshd[{n}]: Failed password for {who} from 198.51.100.{n} port 5 ssh2\n"
+                       for n in range(1, count + 1))
+
+    def targeted(self, text):
+        return [(f["user"], f["count"]) for f in run(text)["findings"] if f["type"] == "account-targeted"]
+
+    def test_one_account_guessed_from_many_addresses(self):
+        self.assertEqual(self.targeted(self.lines("alice", 6)), [("alice", 6)])
+        self.assertEqual(self.targeted(self.lines("alice", 4)), [])
+        self.assertEqual(self.targeted(self.lines("invalid user admin", 6)), [])
 
 if __name__ == "__main__":
     unittest.main()

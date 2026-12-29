@@ -33,7 +33,7 @@ python3 -m py_compile log_sentinel.py
 
 ## Newer findings
 
-Also reports new accounts, failed sudo passwords and accounts added to `sudo` or `wheel`.
+Also reports new accounts, failed sudo passwords, refused `sudo` commands, failed `su`, accounts added to `sudo` or `wheel`, and one account guessed from many addresses.
 
 ## In pipelines
 

@@ -78,6 +78,7 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
     root_attempts = 0
     source_counts = Counter()
     broke_in = {}
+    targets = {}
     suspicious = []
 
     # One bad login writes "Invalid user" and then "Failed password"; count it once.
@@ -123,6 +124,10 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             ip = parse_ip(address)
             if ip:
                 source_counts[ip] += 1
+                # Accounts that exist only; guesses at made-up names lead nowhere.
+                named = re.search(r"Failed \S+ for (?!invalid user )(\S+) from ", line)
+                if named and named.group(1) != "root":
+                    targets.setdefault(named.group(1), set()).add(ip)
 
     for ip, count in source_counts.items():
         if count >= burst_threshold:
@@ -143,6 +148,17 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             "user": user,
             "recommendation": "Check this login now: it may be a guessed password.",
         })
+
+    # Guessing spread over many addresses stays under the limit for each one.
+    for user, sources in targets.items():
+        if len(sources) >= burst_threshold:
+            suspicious.append({
+                "type": "account-targeted",
+                "severity": "medium",
+                "user": user,
+                "count": len(sources),
+                "recommendation": "Many addresses are guessing this account; require a key or limit who may log in.",
+            })
 
     if root_attempts:
         suspicious.append({
@@ -270,7 +286,7 @@ def main(argv=None) -> int:
             where = f" from {finding['source']}" if "source" in finding else ""
             if finding.get("user"):
                 account = "".join(c for c in finding["user"] if c.isprintable())
-                where += f" as {account}"
+                where += f" as {account}" if "source" in finding else f" on {account}"
             print(f"[{finding['severity']}] {finding['type']}{where} — {finding['recommendation']}")
     levels = {"high": {"high"}, "medium": {"high", "medium"},
               "low": {"high", "medium", "low"}, "never": set()}[args.fail_on]
