@@ -339,5 +339,26 @@ class CsvTestsFormulas(unittest.TestCase):
         self.assertEqual(log_sentinel.safe_cell(None), "")
 
 
+class AllowWithoutSourceTests(unittest.TestCase):
+    def report(self, text, *flags):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "auth.log"
+            path.write_text(text, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                log_sentinel.main([str(path), "--json", *flags])
+            return json.loads(out.getvalue())
+
+    def test_own_scanner_raises_nothing(self):
+        scanner = "".join(f"sshd[{n}]: Failed password for root from 10.0.0.5 port 22 ssh2\n" for n in range(12))
+        spread = "".join(f"sshd[{n}]: Failed password for bob from 10.0.1.{n} port 22 ssh2\n" for n in range(20, 26))
+        report = self.report(scanner + spread, "--allow", "10.0.0.0/8")
+        self.assertEqual(report["findings"], [])
+        self.assertEqual(report["root_attempts"], 12)
+        outside = "sshd[99]: Failed password for root from 203.0.113.9 port 22 ssh2\n"
+        found = self.report(scanner + outside, "--allow", "10.0.0.0/8")["findings"]
+        self.assertEqual([(f["type"], f["count"]) for f in found], [("root-login-attempt", 1)])
+
+
 if __name__ == "__main__":
     unittest.main()

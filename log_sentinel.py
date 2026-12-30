@@ -59,7 +59,7 @@ def unfold(lines):
             yield number, line
 
 
-def summarize(path: Path, burst_threshold: int = 5) -> dict:
+def summarize(path: Path, burst_threshold: int = 5, allow=()) -> dict:
     data = path.read_bytes()
     if data.startswith(b"\x1f\x8b"):
         try:
@@ -77,6 +77,8 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
     ssh_accepted = 0
     sudo_commands = 0
     root_attempts = 0
+    # The part of the two totals above that came from trusted networks.
+    trusted_failed = trusted_root = 0
     source_counts = Counter()
     broke_in = {}
     targets = {}
@@ -104,8 +106,13 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
             gave_up = None
         if counted or gave_up:
             ssh_failed += 1
+            found = list(SOURCE_IP.finditer(line))
+            sender = gave_up.group("ip") if gave_up else found[-1].group(1) if found else None
+            own = trusted(sender, allow)
+            trusted_failed += own
             if ROOT_LOGIN.search(line) or (gave_up and gave_up.group("user") == "root"):
                 root_attempts += 1
+                trusted_root += own
         if SSH_ACCEPTED.search(line):
             ssh_accepted += 1
             found = list(SOURCE_IP.finditer(line))
@@ -127,7 +134,7 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
                 source_counts[ip] += 1
                 # Accounts that exist only; guesses at made-up names lead nowhere.
                 named = re.search(r"Failed \S+ for (?!invalid user )(\S+) from ", line)
-                if named and named.group(1) != "root":
+                if named and named.group(1) != "root" and not trusted(ip, allow):
                     targets.setdefault(named.group(1), set()).add(ip)
 
     for ip, count in source_counts.items():
@@ -161,19 +168,20 @@ def summarize(path: Path, burst_threshold: int = 5) -> dict:
                 "recommendation": "Many addresses are guessing this account; require a key or limit who may log in.",
             })
 
-    if root_attempts:
+    if root_attempts > trusted_root:
         suspicious.append({
             "type": "root-login-attempt",
             "severity": "high",
-            "count": root_attempts,
+            "count": root_attempts - trusted_root,
             "recommendation": "Disable direct root login and require named administrator accounts.",
         })
 
-    if ssh_failed > ssh_accepted * 10 and ssh_failed >= burst_threshold:
+    outside_failed = ssh_failed - trusted_failed
+    if outside_failed > ssh_accepted * 10 and outside_failed >= burst_threshold:
         suspicious.append({
             "type": "failed-auth-dominance",
             "severity": "medium",
-            "count": ssh_failed,
+            "count": outside_failed,
             "recommendation": "Review exposure and enable authentication throttling.",
         })
 
@@ -295,7 +303,7 @@ def main(argv=None) -> int:
         parser.error("--burst must be at least 1")
 
     try:
-        report = summarize(Path(args.log), args.burst)
+        report = summarize(Path(args.log), args.burst, args.allow)
         report["findings"] = [f for f in report["findings"] if not trusted(f.get("source"), args.allow)]
         report["score"] = max(0, 100 - sum({"high": 15, "medium": 8, "low": 3}[f["severity"]]
                                            for f in report["findings"]))

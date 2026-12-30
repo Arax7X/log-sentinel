@@ -47,7 +47,7 @@ Rotated `.gz` logs can be read directly.
 
 ## Trusted networks
 
-`--allow 10.0.0.0/8` leaves out findings that come from that network, such as your own scanner. Repeat it for more than one. The counts still include that traffic.
+`--allow 10.0.0.0/8` leaves out findings that come from that network, such as your own scanner. Its attempts also do not count towards the root login, targeted account or mostly-failed findings. Repeat it for more than one. The counts still include that traffic.
 
 ## Markdown report
 
