@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A warning says so when a file holds no login, SSH or sudo lines, instead of a clean score on its own.
 - Several logs can be given at once, such as `auth.log` and its rotated copies, and `-` reads standard input.
 - `--allow` now also keeps trusted networks out of the root login, targeted account and mostly-failed findings, which name no address.
 - Can be installed with pipx or pip, which adds a `log-sentinel` command.

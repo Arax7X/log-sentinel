@@ -35,6 +35,11 @@ SOURCE_IP = re.compile(r"\b(?:from\s+|rhost=)([0-9a-fA-F:.]+)\b")
 ROOT_LOGIN = re.compile(r"(?:Failed \S+ for|Invalid user) (?:invalid user )?root from ", re.I)
 
 
+# Something a login log holds: a line from one of its programs, or a login message.
+LOGIN_LOG = re.compile(r"\b(?:sshd(?:-session)?|sudo|su|login|useradd|usermod|gpasswd|passwd|CRON|systemd(?:-logind)?|kernel)"
+                       r"(?:\[\d+\])?:|\b(?:Failed|Accepted) \w+ for |\bInvalid user ")
+
+
 def parse_ip(value: str) -> Optional[str]:
     try:
         ipaddress.ip_address(value)
@@ -253,6 +258,7 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
     return {
         "file": ", ".join(map(str, paths)),
         "lines": len(lines),
+        "recognised": any(LOGIN_LOG.search(line) for line in lines),
         "ssh_failed": ssh_failed,
         "ssh_accepted": ssh_accepted,
         "sudo_commands": sudo_commands,
@@ -323,6 +329,10 @@ def main(argv=None) -> int:
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
+
+    if report["lines"] and not report["recognised"]:
+        print("warning: no login, SSH or sudo lines found, so the score says nothing. "
+              "This tool reads Linux authentication logs such as /var/log/auth.log.", file=sys.stderr)
 
     if args.as_json:
         print(json.dumps(report, indent=2))

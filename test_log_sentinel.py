@@ -391,5 +391,18 @@ class SeveralLogsTests(unittest.TestCase):
         self.assertEqual((report["file"], report["ssh_failed"]), ("-", 5))
 
 
+class WrongKindOfLogTests(unittest.TestCase):
+    def report(self, line):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "a.log"
+            log.write_text(line + "\n")
+            return log_sentinel.summarize(log)
+
+    def test_a_web_server_log_is_not_taken_for_a_login_log(self):
+        web = "203.0.113.9 - - [30/Dec/2026:10:00:00 +0100] \"GET /.env HTTP/1.1\" 200 1 \"-\" \"curl\""
+        self.assertFalse(self.report(web)["recognised"])
+        self.assertTrue(self.report("Dec 30 10:00:00 web CRON[1]: session opened")["recognised"])
+
+
 if __name__ == "__main__":
     unittest.main()
