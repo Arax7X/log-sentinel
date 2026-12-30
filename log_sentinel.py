@@ -59,8 +59,9 @@ def unfold(lines):
             yield number, line
 
 
-def summarize(path: Path, burst_threshold: int = 5, allow=()) -> dict:
-    data = path.read_bytes()
+def read_lines(path: Path) -> list:
+    """The lines of one log, plain or gzip; "-" reads standard input."""
+    data = sys.stdin.buffer.read() if str(path) == "-" else path.read_bytes()
     if data.startswith(b"\x1f\x8b"):
         try:
             data = gzip.decompress(data)
@@ -73,6 +74,18 @@ def summarize(path: Path, burst_threshold: int = 5, allow=()) -> dict:
     lines = data.decode("utf-8", errors="replace").split("\n")
     if lines[-1] == "":
         lines.pop()
+    return lines
+
+
+def oldest_first(paths) -> list:
+    """Logs in the order they were written. Rotating a log keeps its time of last change."""
+    return sorted(paths, key=lambda p: float("inf") if str(p) == "-" else p.stat().st_mtime)
+
+
+def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
+    """One report for a log, or for a list of logs such as a log and its rotated copies."""
+    paths = [path] if isinstance(path, Path) else oldest_first(path)
+    lines = [line for one in paths for line in read_lines(one)]
     ssh_failed = 0
     ssh_accepted = 0
     sudo_commands = 0
@@ -238,7 +251,7 @@ def summarize(path: Path, burst_threshold: int = 5, allow=()) -> dict:
     score = max(score, 0)
 
     return {
-        "file": str(path),
+        "file": ", ".join(map(str, paths)),
         "lines": len(lines),
         "ssh_failed": ssh_failed,
         "ssh_accepted": ssh_accepted,
@@ -288,7 +301,7 @@ def write_csv(header, rows):
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Offline Linux authentication log baseline analyzer.")
-    parser.add_argument("log")
+    parser.add_argument("log", nargs="+", help="log files, or - for standard input")
     parser.add_argument("--burst", type=int, default=5)
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", dest="as_json")
@@ -303,7 +316,7 @@ def main(argv=None) -> int:
         parser.error("--burst must be at least 1")
 
     try:
-        report = summarize(Path(args.log), args.burst, args.allow)
+        report = summarize([Path(name) for name in args.log], args.burst, args.allow)
         report["findings"] = [f for f in report["findings"] if not trusted(f.get("source"), args.allow)]
         report["score"] = max(0, 100 - sum({"high": 15, "medium": 8, "low": 3}[f["severity"]]
                                            for f in report["findings"]))

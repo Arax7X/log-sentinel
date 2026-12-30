@@ -1,8 +1,13 @@
 import contextlib
+import gzip
 import io
+import json
+import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import log_sentinel
 
@@ -358,6 +363,32 @@ class AllowWithoutSourceTests(unittest.TestCase):
         outside = "sshd[99]: Failed password for root from 203.0.113.9 port 22 ssh2\n"
         found = self.report(scanner + outside, "--allow", "10.0.0.0/8")["findings"]
         self.assertEqual([(f["type"], f["count"]) for f in found], [("root-login-attempt", 1)])
+
+
+class SeveralLogsTests(unittest.TestCase):
+    FAILED = "Jan  1 10:00:0{n} host sshd[{n}]: Failed password for alice from 203.0.113.9 port 22 ssh2\n"
+    ACCEPTED = "Jan  8 10:00:00 host sshd[99]: Accepted password for alice from 203.0.113.9 port 22 ssh2\n"
+
+    def test_an_attack_that_spans_rotated_logs_is_seen_whole(self):
+        with tempfile.TemporaryDirectory() as directory:
+            new, old = Path(directory) / "auth.log", Path(directory) / "auth.log.1.gz"
+            new.write_text("".join(self.FAILED.format(n=n) for n in (4, 5)) + self.ACCEPTED, encoding="utf-8")
+            old.write_bytes(gzip.compress("".join(self.FAILED.format(n=n) for n in (1, 2, 3)).encode()))
+            os.utime(old, (1000, 1000))
+            os.utime(new, (2000, 2000))
+            # Given newest first, as a shell lists them.
+            report = log_sentinel.summarize([new, old])
+            self.assertEqual(report["lines"], 6)
+            self.assertEqual(report["top_sources"], {"203.0.113.9": 5})
+            self.assertIn("success-after-failures", [f["type"] for f in report["findings"]])
+
+    def test_reads_standard_input(self):
+        text = "".join(self.FAILED.format(n=n) for n in range(1, 6))
+        stdin = io.TextIOWrapper(io.BytesIO(text.encode()))
+        with mock.patch.object(sys, "stdin", stdin), contextlib.redirect_stdout(io.StringIO()) as out:
+            log_sentinel.main(["-", "--json"])
+        report = json.loads(out.getvalue())
+        self.assertEqual((report["file"], report["ssh_failed"]), ("-", 5))
 
 
 if __name__ == "__main__":

@@ -45,6 +45,15 @@ log-sentinel /var/log/auth.log.2.gz --fail-on medium
 
 Rotated `.gz` logs can be read directly.
 
+## Several logs, or a pipe
+
+```sh
+log-sentinel /var/log/auth.log*
+journalctl -u ssh -u sshd | log-sentinel -
+```
+
+Several files give one report, so an attack that carries on over a log rotation is counted whole. They are read oldest first, going by the time each file was last changed. `-` reads standard input.
+
 ## Trusted networks
 
 `--allow 10.0.0.0/8` leaves out findings that come from that network, such as your own scanner. Its attempts also do not count towards the root login, targeted account or mostly-failed findings. Repeat it for more than one. The counts still include that traffic.
