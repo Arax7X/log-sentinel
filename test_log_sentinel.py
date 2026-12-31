@@ -429,5 +429,17 @@ class SecondRootTests(unittest.TestCase):
                          self.kinds("useradd[7]: new user: name=bo, UID=1003, GID=0, home=/home/bo"))
 
 
+class Deleted(unittest.TestCase):
+    def test_rule(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'auth.log'
+            path.write_text("Dec 27 10:00:00 h userdel[5]: delete user 'bob'\n")
+            self.assertIn('account-deleted', [f['type'] for f in log_sentinel.summarize(path)['findings']])
+            path.write_text("Dec 27 10:00:00 h userdel[5]: removed group 'bob' owned by 'bob'\n")
+            self.assertNotIn('account-deleted', [f['type'] for f in log_sentinel.summarize(path)['findings']])
+
+
 if __name__ == "__main__":
     unittest.main()

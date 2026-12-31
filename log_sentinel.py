@@ -215,6 +215,15 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
             "recommendation": "Confirm that each new account was expected.",
         })
 
+    account_deleted = sum(1 for line in other if re.search(r"userdel(?:\[\d+\])?: delete user '", line))
+    if account_deleted:
+        suspicious.append({
+            "type": "account-deleted",
+            "severity": "medium",
+            "count": account_deleted,
+            "recommendation": "Confirm that removing each account was expected.",
+        })
+
     sudo_password_failures = sum(1 for line in other if re.search(r"sudo(?:\[\d+\])?:.*incorrect password attempt", line))
     if sudo_password_failures:
         suspicious.append({
