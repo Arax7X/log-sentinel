@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A change of the root password is reported.
 - Deleted accounts are reported.
 - A new or changed account with user number 0 is reported: it is a second root.
 - An account created straight into the `sudo` or `wheel` group, as with `useradd -G sudo`, is reported as granting admin rights.
