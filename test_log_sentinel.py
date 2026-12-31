@@ -441,5 +441,19 @@ class Deleted(unittest.TestCase):
             self.assertNotIn('account-deleted', [f['type'] for f in log_sentinel.summarize(path)['findings']])
 
 
+class RootPassword(unittest.TestCase):
+    def test_rule(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auth.log"
+            for line, expected in (("passwd[5]: pam_unix(passwd:chauthtok): password changed for root", True),
+                                   ("chpasswd[6]: pam_unix(chpasswd:chauthtok): password changed for root", True),
+                                   ("passwd[5]: pam_unix(passwd:chauthtok): password changed for rootless", False)):
+                path.write_text("Dec 27 10:00:00 h " + line + "\n")
+                kinds = [f["type"] for f in log_sentinel.summarize(path)["findings"]]
+                self.assertEqual("root-password-changed" in kinds, expected, line)
+
+
 if __name__ == "__main__":
     unittest.main()

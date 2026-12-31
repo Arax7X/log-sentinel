@@ -224,6 +224,15 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
             "recommendation": "Confirm that removing each account was expected.",
         })
 
+    root_password_changed = sum(1 for line in other if re.search(r"(?:passwd|chpasswd)(?:\[\d+\])?\)?: .*password changed for root\b", line))
+    if root_password_changed:
+        suspicious.append({
+            "type": "root-password-changed",
+            "severity": "medium",
+            "count": root_password_changed,
+            "recommendation": "Confirm who changed the root password.",
+        })
+
     sudo_password_failures = sum(1 for line in other if re.search(r"sudo(?:\[\d+\])?:.*incorrect password attempt", line))
     if sudo_password_failures:
         suspicious.append({
