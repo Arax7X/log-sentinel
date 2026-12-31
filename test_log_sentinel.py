@@ -404,5 +404,19 @@ class WrongKindOfLogTests(unittest.TestCase):
         self.assertTrue(self.report("Dec 30 10:00:00 web CRON[1]: session opened")["recognised"])
 
 
+class NewAdminTests(unittest.TestCase):
+    def kinds(self, *lines):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "auth.log"
+            log.write_text("\n".join("Dec 30 10:00:00 web " + line for line in lines) + "\n")
+            return [f["type"] for f in log_sentinel.summarize(log)["findings"]]
+
+    def test_an_account_created_straight_into_sudo(self):
+        kinds = self.kinds("useradd[7]: new user: name=eve, UID=1002, GID=1002, home=/home/eve, shell=/bin/sh",
+                           "useradd[7]: add 'eve' to group 'sudo'",
+                           "useradd[7]: add 'eve' to shadow group 'sudo'")
+        self.assertIn("admin-rights-granted", kinds)
+
+
 if __name__ == "__main__":
     unittest.main()
