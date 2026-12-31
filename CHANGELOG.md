@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A new or changed account with user number 0 is reported: it is a second root.
 - An account created straight into the `sudo` or `wheel` group, as with `useradd -G sudo`, is reported as granting admin rights.
 - A warning says so when a file holds no login, SSH or sudo lines, instead of a clean score on its own.
 - Several logs can be given at once, such as `auth.log` and its rotated copies, and `-` reads standard input.

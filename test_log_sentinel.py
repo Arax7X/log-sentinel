@@ -418,5 +418,16 @@ class NewAdminTests(unittest.TestCase):
         self.assertIn("admin-rights-granted", kinds)
 
 
+class SecondRootTests(unittest.TestCase):
+    kinds = NewAdminTests.kinds
+
+    def test_an_account_with_user_number_0(self):
+        for line in ("useradd[7]: new user: name=toor, UID=0, GID=0, home=/root, shell=/bin/sh",
+                     "usermod[8]: change user 'eve' UID from '1002' to '0'"):
+            self.assertIn("root-equivalent-account", self.kinds(line))
+        self.assertNotIn("root-equivalent-account",
+                         self.kinds("useradd[7]: new user: name=bo, UID=1003, GID=0, home=/home/bo"))
+
+
 if __name__ == "__main__":
     unittest.main()

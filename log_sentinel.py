@@ -242,6 +242,17 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
             "recommendation": "Check who was trying to switch user with su.",
         })
 
+    # User number 0 is root under another name.
+    second_roots = sum(1 for line in other if re.search(
+        r"useradd(?:\[\d+\])?: new user: name=[^,]*, UID=0,|usermod(?:\[\d+\])?: change user '[^']*' UID from '\d+' to '0'", line))
+    if second_roots:
+        suspicious.append({
+            "type": "root-equivalent-account",
+            "severity": "high",
+            "count": second_roots,
+            "recommendation": "An account with user number 0 has full control; remove it unless you made it.",
+        })
+
     admin_rights_granted = sum(1 for line in other if re.search(r"(?:useradd|usermod|gpasswd)(?:\[\d+\])?: .*(?:add|added)(?!.*shadow group).*(?:group '(?:sudo|wheel)'|group (?:sudo|wheel)\b)", line))
     if admin_rights_granted:
         suspicious.append({
