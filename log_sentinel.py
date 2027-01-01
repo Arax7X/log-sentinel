@@ -297,6 +297,15 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
             "recommendation": "Confirm that this person should be an administrator.",
         })
 
+    root_crontab = sum(1 for line in other if re.search(r"crontab(?:\[\d+\])?: \([\w.-]+\) REPLACE \(root\)", line))
+    if root_crontab:
+        suspicious.append({
+            "type": "root-crontab-changed",
+            "severity": "medium",
+            "count": root_crontab,
+            "recommendation": "Check what root is now scheduled to run.",
+        })
+
     score = 100
     score -= sum({"high": 15, "medium": 8, "low": 3}[item["severity"]] for item in suspicious)
     score = max(score, 0)
