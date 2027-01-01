@@ -315,6 +315,15 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
             "recommendation": "Something is reading all network traffic; confirm you started it.",
         })
 
+    unsigned_module = sum(1 for line in other if re.search(r"kernel: .*module verification failed", line))
+    if unsigned_module:
+        suspicious.append({
+            "type": "unsigned-kernel-module",
+            "severity": "high",
+            "count": unsigned_module,
+            "recommendation": "Find out which module was loaded; rootkits arrive this way.",
+        })
+
     score = 100
     score -= sum({"high": 15, "medium": 8, "low": 3}[item["severity"]] for item in suspicious)
     score = max(score, 0)
