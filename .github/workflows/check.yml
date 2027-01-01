@@ -16,6 +16,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python3 -m unittest test_log_sentinel.py
+      - run: python3 -m unittest discover
       - run: python3 -m py_compile log_sentinel.py
       - run: pip install . && log-sentinel --help
