@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A network card in promiscuous mode is reported.
 - A replaced root crontab is reported.
 - A root login that used a password is reported, even with no failures before it.
 - A change of the root password is reported.

@@ -306,6 +306,15 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
             "recommendation": "Check what root is now scheduled to run.",
         })
 
+    promiscuous = sum(1 for line in other if re.search(r"kernel: .*\bdevice (?!veth|docker|br-|virbr)\S+ entered promiscuous mode", line))
+    if promiscuous:
+        suspicious.append({
+            "type": "promiscuous-interface",
+            "severity": "medium",
+            "count": promiscuous,
+            "recommendation": "Something is reading all network traffic; confirm you started it.",
+        })
+
     score = 100
     score -= sum({"high": 15, "medium": 8, "low": 3}[item["severity"]] for item in suspicious)
     score = max(score, 0)
