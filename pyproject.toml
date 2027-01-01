@@ -11,7 +11,7 @@ requires-python = ">=3.9"
 license = { file = "LICENSE" }
 
 [project.scripts]
-log-sentinel = "log_sentinel:main"
+log-sentinel = "log_sentinel:run"
 
 [tool.setuptools]
 py-modules = ["log_sentinel"]

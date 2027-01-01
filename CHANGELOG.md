@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cutting the output short, as with `| head`, no longer ends in an error.
 - Loading an unsigned kernel module is reported.
 - A network card in promiscuous mode is reported.
 - A replaced root crontab is reported.
