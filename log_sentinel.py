@@ -21,6 +21,9 @@ FIRST = r"^(?:(?!sshd(?:-session)?(?:\[\d+\])?: ).)*?" + SSHD
 SSH_FAILED = re.compile(FIRST + r"Failed \S+", re.I)
 SSH_INVALID = re.compile(FIRST + r"Invalid user", re.I)
 SSH_ACCEPTED = re.compile(FIRST + r"Accepted ", re.I)
+# A root login that a password was enough for. Keys are how automation normally gets in.
+SSH_ROOT_PASSWORD = re.compile(FIRST + r"Accepted (?:password|keyboard-interactive\S*) for root from "
+                               r"(?P<ip>[0-9a-fA-F:.]+) port ", re.I)
 SSH_KEY_REJECTED = re.compile(FIRST + r"Failed publickey ", re.I)
 SSH_KEY_LOGIN = re.compile(FIRST + r"Accepted publickey ", re.I)
 # With password logins switched off, a refused attempt logs only this closing line.
@@ -101,6 +104,7 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
     broke_in = {}
     targets = {}
     suspicious = []
+    root_logins = Counter()
 
     # One bad login writes "Invalid user" and then "Failed password"; count it once.
     failed_pids = {m.group("pid") for m in map(SSH_FAILED.search, (line for _, line in unfold(lines))) if m} - {None}
@@ -133,6 +137,9 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
                 trusted_root += own
         if SSH_ACCEPTED.search(line):
             ssh_accepted += 1
+            as_root = SSH_ROOT_PASSWORD.search(line)
+            if as_root and parse_ip(as_root.group("ip")):
+                root_logins[as_root.group("ip")] += 1
             found = list(SOURCE_IP.finditer(line))
             ip = parse_ip(found[-1].group(1)) if found else None
             if ip and source_counts[ip] >= burst_threshold:
@@ -164,6 +171,16 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
                 "count": count,
                 "recommendation": "Review repeated authentication activity and apply rate limiting or access controls.",
             })
+
+    for ip, count in root_logins.items():
+        suspicious.append({
+            "type": "root-password-login",
+            "severity": "high",
+            "source": ip,
+            "count": count,
+            "user": "root",
+            "recommendation": "Confirm this login, then set PermitRootLogin to prohibit-password or no.",
+        })
 
     for ip, (failures, user) in broke_in.items():
         suspicious.append({

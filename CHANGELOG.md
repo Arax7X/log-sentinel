@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A root login that used a password is reported, even with no failures before it.
 - A change of the root password is reported.
 - Deleted accounts are reported.
 - A new or changed account with user number 0 is reported: it is a second root.
