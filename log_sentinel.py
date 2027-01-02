@@ -131,7 +131,21 @@ def read_lines(path: Path) -> list:
     lines = data.decode("utf-8", errors="replace").split("\n")
     if lines[-1] == "":
         lines.pop()
-    return [from_journal(line) for line in lines]
+    return [from_rfc5424(from_journal(line)) for line in lines]
+
+
+# "<38>1 2026-01-02T10:00:00Z host sshd 812 - - message", as log servers forward it.
+RFC5424 = re.compile(r"<\d{1,3}>1 (\S+) (\S+) (\S+) (\d+|-) \S+ (?:-|(?:\[(?:\\.|[^\]\\])*\])+) ?\ufeff?(.*)")
+
+
+def from_rfc5424(line: str) -> str:
+    """An RFC 5424 line written as the usual syslog line; others unchanged."""
+    found = RFC5424.match(line)
+    if not found:
+        return line
+    moment, host, program, pid, message = found.groups()
+    tag = program + ("" if pid == "-" else f"[{pid}]")
+    return f"{moment} {host} {tag}: {message}"
 
 
 def from_journal(line: str) -> str:

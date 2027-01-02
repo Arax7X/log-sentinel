@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- RFC 5424 lines, as log servers forward them, are read. Before, their logins were not counted.
 - `journalctl -o json` output is read. Before, it gave a clean score with nothing counted.
 - `--window MINUTES` counts a burst only when the attempts are that close together.
 - Starting a libvirt or Proxmox virtual machine is no longer reported as promiscuous mode.
