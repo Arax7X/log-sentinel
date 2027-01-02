@@ -8,7 +8,9 @@ import csv
 import os
 import re
 import sys
+from bisect import bisect_left, bisect_right, insort
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -43,6 +45,49 @@ ROOT_LOGIN = re.compile(r"(?:Failed \S+ for|Invalid user) (?:invalid user )?root
 # Something a login log holds: a line from one of its programs, or a login message.
 LOGIN_LOG = re.compile(r"\b(?:sshd(?:-session)?|sudo|su|login|useradd|usermod|gpasswd|passwd|CRON|systemd(?:-logind)?|kernel)"
                        r"(?:\[\d+\])?:|\b(?:Failed|Accepted) \w+ for |\bInvalid user ")
+
+
+LINE_TIME = re.compile(r"(?:<\d+>)?([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d|\d{4}-\d\d-\d\dT\S+) ")
+
+
+def line_time(line: str) -> float:
+    """When a line was written, in seconds, for a time window."""
+    found = LINE_TIME.match(line)
+    if found:
+        text = found.group(1)
+        try:
+            if text[0].isdigit():
+                moment = datetime.fromisoformat(re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", text.replace("Z", "+00:00")))
+                return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).timestamp()
+            # The old format has no year: the latest one that does not put the line in the future.
+            now = datetime.now()
+            for year in range(now.year, now.year - 9, -1):
+                try:
+                    moment = datetime.strptime(f"{year} {text}", "%Y %b %d %H:%M:%S")
+                except ValueError:
+                    continue
+                if (moment - now).days < 2:
+                    return moment.replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            pass
+    raise ValueError(f"--window needs a time at the start of every login line, not: {line[:80]!r}")
+
+
+def peak(events, window) -> int:
+    """The most different values among (time, value) pairs that fall within the window."""
+    events = sorted(events)
+    inside = Counter()
+    best = start = 0
+    for moment, value in events:
+        inside[value] += 1
+        while moment - events[start][0] > window:
+            old = events[start][1]
+            inside[old] -= 1
+            if not inside[old]:
+                del inside[old]
+            start += 1
+        best = max(best, len(inside))
+    return best
 
 
 def parse_ip(value: str) -> Optional[str]:
@@ -92,8 +137,11 @@ def oldest_first(paths) -> list:
     return sorted(paths, key=lambda p: float("inf") if str(p) == "-" else p.stat().st_mtime)
 
 
-def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
-    """One report for a log, or for a list of logs such as a log and its rotated copies."""
+def summarize(path, burst_threshold: int = 5, allow=(), window: Optional[float] = None) -> dict:
+    """One report for a log, or for a list of logs such as a log and its rotated copies.
+
+    With a window, in seconds, only attempts that close together count towards a burst.
+    """
     paths = [path] if isinstance(path, Path) else oldest_first(path)
     lines = [line for one in paths for line in read_lines(one)]
     ssh_failed = 0
@@ -105,6 +153,9 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
     source_counts = Counter()
     broke_in = {}
     targets = {}
+    # Only filled for a time window.
+    failed_at = {}
+    targeted_at = {}
     suspicious = []
     root_logins = Counter()
 
@@ -144,9 +195,14 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
                 root_logins[as_root.group("ip")] += 1
             found = list(SOURCE_IP.finditer(line))
             ip = parse_ip(found[-1].group(1)) if found else None
-            if ip and source_counts[ip] >= burst_threshold:
+            before = source_counts[ip] if ip else 0
+            if window is not None and before:
+                now = line_time(line)
+                times = failed_at[ip]
+                before = bisect_right(times, now) - bisect_left(times, now - window)
+            if ip and before >= burst_threshold:
                 user = re.search(r"Accepted \S+ for (\S+) from ", line)
-                broke_in[ip] = (source_counts[ip], user.group(1) if user else None)
+                broke_in[ip] = (before, user.group(1) if user else None)
         if (SUDO_COMMAND.search(line) and not SSH_TAG.search(line)
                 and not SUDO_REFUSED.search(line) and not SUDO_NOT_RUN.search(line.split("COMMAND=")[0])):
             sudo_commands += 1
@@ -159,12 +215,20 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
             ip = parse_ip(address)
             if ip:
                 source_counts[ip] += 1
+                when = None if window is None else line_time(line)
+                if window is not None:
+                    insort(failed_at.setdefault(ip, []), when)
                 # Accounts that exist only; guesses at made-up names lead nowhere.
                 named = re.search(r"Failed \S+ for (?!invalid user )(\S+) from ", line)
                 if named and named.group(1) != "root" and not trusted(ip, allow):
                     targets.setdefault(named.group(1), set()).add(ip)
+                    if window is not None:
+                        targeted_at.setdefault(named.group(1), []).append((when, ip))
 
     for ip, count in source_counts.items():
+        if window is not None:
+            # Each attempt is its own value, so this counts attempts.
+            count = peak([(moment, number) for number, moment in enumerate(failed_at[ip])], window)
         if count >= burst_threshold:
             suspicious.append({
                 "type": "source-ip-burst",
@@ -196,12 +260,13 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
 
     # Guessing spread over many addresses stays under the limit for each one.
     for user, sources in targets.items():
-        if len(sources) >= burst_threshold:
+        number = len(sources) if window is None else peak(targeted_at[user], window)
+        if number >= burst_threshold:
             suspicious.append({
                 "type": "account-targeted",
                 "severity": "medium",
                 "user": user,
-                "count": len(sources),
+                "count": number,
                 "recommendation": "Many addresses are guessing this account; require a key or limit who may log in.",
             })
 
@@ -388,6 +453,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Offline Linux authentication log baseline analyzer.")
     parser.add_argument("log", nargs="+", help="log files, or - for standard input")
     parser.add_argument("--burst", type=int, default=5)
+    parser.add_argument("--window", type=float, metavar="MINUTES",
+                        help="count a burst only when the attempts fall within this much time")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", dest="as_json")
     output.add_argument("--markdown", action="store_true", help="a table for tickets and reports")
@@ -399,9 +466,12 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.burst < 1:
         parser.error("--burst must be at least 1")
+    if args.window is not None and not args.window > 0:
+        parser.error("--window must be above 0")
 
     try:
-        report = summarize([Path(name) for name in args.log], args.burst, args.allow)
+        report = summarize([Path(name) for name in args.log], args.burst, args.allow,
+                           None if args.window is None else args.window * 60)
         report["findings"] = [f for f in report["findings"] if not trusted(f.get("source"), args.allow)]
         report["score"] = max(0, 100 - sum({"high": 15, "medium": 8, "low": 3}[f["severity"]]
                                            for f in report["findings"]))

@@ -54,6 +54,10 @@ journalctl -u ssh -u sshd | log-sentinel -
 
 Several files give one report, so an attack that carries on over a log rotation is counted whole. They are read oldest first, going by the time each file was last changed. `-` reads standard input.
 
+## Time window
+
+`--window 10` counts attempts towards a burst, a success after failures or a targeted account only when they fall within 10 minutes. Use it on long logs, where a few typos over several weeks would otherwise add up. Totals and the other findings still cover the whole log.
+
 ## Trusted networks
 
 `--allow 10.0.0.0/8` leaves out findings that come from that network, such as your own scanner. Its attempts also do not count towards the root login, targeted account or mostly-failed findings. Repeat it for more than one. The counts still include that traffic.
