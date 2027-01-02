@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Removing a user such as `paddy` from `sudo` is no longer reported as granting admin rights.
 - Promiscuous mode is also found in the message newer kernels write.
 - Attempts from an IPv6 address ending in `::` are counted for that address.
 - Redirected output on Windows no longer crashes on names with letters outside its codepage.

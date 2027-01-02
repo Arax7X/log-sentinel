@@ -290,7 +290,7 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
             "recommendation": "An account with user number 0 has full control; remove it unless you made it.",
         })
 
-    admin_rights_granted = sum(1 for line in other if re.search(r"(?:useradd|usermod|gpasswd)(?:\[\d+\])?: .*(?:add|added)(?!.*shadow group).*(?:group '(?:sudo|wheel)'|group (?:sudo|wheel)\b)", line))
+    admin_rights_granted = sum(1 for line in other if re.search(r"(?:useradd|usermod|gpasswd)(?:\[\d+\])?: .*\b(?:add|added)\b(?!.*shadow group).*(?:group '(?:sudo|wheel)'|group (?:sudo|wheel)\b)", line))
     if admin_rights_granted:
         suspicious.append({
             "type": "admin-rights-granted",
