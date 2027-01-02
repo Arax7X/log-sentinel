@@ -308,7 +308,10 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
             "recommendation": "Check what root is now scheduled to run.",
         })
 
-    promiscuous = sum(1 for line in other if re.search(r"kernel: .*\bdevice (?!veth|docker|br-|virbr)\S+ entered promiscuous mode", line))
+    # Older kernels write "device eth0 entered ...", newer ones "... eth0: entered ...".
+    virtual = r"(?!veth|docker|br-|virbr)"
+    sniffing = re.compile(rf"kernel: (?:.* )?(?:device {virtual}\S+|{virtual}[^\s:]+:) entered promiscuous mode")
+    promiscuous = sum(1 for line in other if sniffing.search(line))
     if promiscuous:
         suspicious.append({
             "type": "promiscuous-interface",
