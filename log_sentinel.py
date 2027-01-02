@@ -35,7 +35,8 @@ SUDO_COMMAND = re.compile(r"sudo(?:\[\d+\])?:.*COMMAND=", re.I)
 SUDO_REFUSED = re.compile(r"sudo(?:\[\d+\])?:\s+\S+ : "
                           r"(?:user NOT in sudoers|user NOT authorized on host|command not allowed) ;")
 SUDO_NOT_RUN = re.compile(r"incorrect password attempt|a password is required")
-SOURCE_IP = re.compile(r"\b(?:from\s+|rhost=)([0-9a-fA-F:.]+)\b")
+# An IPv6 address may end in "::", where there is no word boundary to stop at.
+SOURCE_IP = re.compile(r"\b(?:from\s+|rhost=)([0-9a-fA-F:.]*::(?![\w:.])|[0-9a-fA-F:.]+\b)")
 ROOT_LOGIN = re.compile(r"(?:Failed \S+ for|Invalid user) (?:invalid user )?root from ", re.I)
 
 
