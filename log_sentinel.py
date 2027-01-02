@@ -309,7 +309,8 @@ def summarize(path, burst_threshold: int = 5, allow=()) -> dict:
         })
 
     # Older kernels write "device eth0 entered ...", newer ones "... eth0: entered ...".
-    virtual = r"(?!veth|docker|br-|virbr)"
+    # Also the ports that libvirt and Proxmox make each time a virtual machine starts.
+    virtual = r"(?!veth|docker|br-|virbr|(?:vnet|tap|fwpr|fwln)\d)"
     sniffing = re.compile(rf"kernel: (?:.* )?(?:device {virtual}\S+|{virtual}[^\s:]+:) entered promiscuous mode")
     promiscuous = sum(1 for line in other if sniffing.search(line))
     if promiscuous:
