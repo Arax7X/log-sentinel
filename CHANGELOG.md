@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `journalctl -o json` output is read. Before, it gave a clean score with nothing counted.
 - `--window MINUTES` counts a burst only when the attempts are that close together.
 - Starting a libvirt or Proxmox virtual machine is no longer reported as promiscuous mode.
 - Removing a user such as `paddy` from `sudo` is no longer reported as granting admin rights.

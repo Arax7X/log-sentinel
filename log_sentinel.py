@@ -131,7 +131,28 @@ def read_lines(path: Path) -> list:
     lines = data.decode("utf-8", errors="replace").split("\n")
     if lines[-1] == "":
         lines.pop()
-    return lines
+    return [from_journal(line) for line in lines]
+
+
+def from_journal(line: str) -> str:
+    """A "journalctl -o json" record written as the syslog line it stands for; others unchanged."""
+    if not line.startswith("{"):
+        return line
+    try:
+        record = json.loads(line)
+        message = record["MESSAGE"]
+        # journald gives bytes that are not text as a list of numbers.
+        if isinstance(message, list):
+            message = bytes(message).decode("utf-8", errors="replace")
+        program = record.get("SYSLOG_IDENTIFIER") or record.get("_COMM") or "unknown"
+        moment = datetime.fromtimestamp(int(record["__REALTIME_TIMESTAMP"]) / 1_000_000, timezone.utc)
+        # One record is one line, whatever a user name inside it holds.
+        flat = lambda text: re.sub(r"[\r\n]+", " ", str(text))
+        pid = record.get("SYSLOG_PID") or record.get("_PID")
+        tag = flat(program) + (f"[{int(pid)}]" if pid else "")
+        return f"{moment:%Y-%m-%dT%H:%M:%S}+00:00 {flat(record.get('_HOSTNAME', 'host'))} {tag}: {flat(message)}"
+    except (ValueError, TypeError, KeyError, OverflowError, OSError, RecursionError):
+        return line
 
 
 def oldest_first(paths) -> list:
