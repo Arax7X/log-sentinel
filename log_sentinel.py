@@ -57,6 +57,8 @@ def line_time(line: str) -> float:
         text = found.group(1)
         try:
             if text[0].isdigit():
+                # Python before 3.11 reads a fraction of a second only when it has six digits.
+                text = re.sub(r"\.(\d+)", lambda m: "." + m.group(1)[:6].ljust(6, "0"), text)
                 moment = datetime.fromisoformat(re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", text.replace("Z", "+00:00")))
                 return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).timestamp()
             # The old format has no year: the latest one that does not put the line in the future.
